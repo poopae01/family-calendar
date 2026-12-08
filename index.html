@@ -541,7 +541,7 @@
             });
         }
 
-        // เพิ่มกิจกรรมใหม่ พร้อมส่งแจ้งเตือน LINE
+        // เพิ่มกิจกรรมใหม่ พร้อมส่งแจ้งเตือน LINE และปิดหน้าต่าง Pop-up ทันที
         eventForm.onsubmit = async (e) => {
             e.preventDefault();
             const dateStr = selectedDateStrInput.value;
@@ -549,10 +549,17 @@
             const text = eventText.value.trim();
             if (!text) return;
 
+            const submitBtn = eventForm.querySelector('button[type="submit"]');
+            const originalBtnText = submitBtn.innerText;
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'กำลังบันทึก...';
+
             if (!events[dateStr]) events[dateStr] = [];
             events[dateStr].push({ id: Date.now(), member, text });
 
             saveDataToCloud();
+            renderCalendar();
+            closeModal();
 
             const memberObj = members.find(m => m.id === member) || { name: member };
             try {
@@ -569,14 +576,13 @@
                 });
             } catch (err) {
                 console.error("LINE Notify Error:", err);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerText = originalBtnText;
             }
-
-            eventText.value = '';
-            renderModalEvents(dateStr);
-            renderCalendar();
         };
 
-        // ลบกิจกรรม พร้อมส่งแจ้งเตือน LINE
+        // ลบกิจกรรม พร้อมส่งแจ้งเตือน LINE และปิดหน้าต่าง Pop-up ทันที
         window.deleteEvent = async function(dateStr, id) {
             const writableIds = getWritableMemberIds(currentUser);
             const targetEvent = (events[dateStr] || []).find(ev => ev.id === id);
@@ -593,6 +599,8 @@
             if (events[dateStr].length === 0) delete events[dateStr];
             
             saveDataToCloud();
+            renderCalendar();
+            closeModal();
 
             try {
                 await fetch("https://script.google.com/macros/s/AKfycbyBed_nw7xCCV3Mz_v24PZzvrpnW1b4iTWPUo8BJhg44NJPXTThUofKUcsgKW_D19Q1Lw/exec", {
@@ -609,9 +617,6 @@
             } catch (err) {
                 console.error("LINE Delete Notify Error:", err);
             }
-
-            renderModalEvents(dateStr);
-            renderCalendar();
         };
 
         document.getElementById('open-manage-members').onclick = () => {
